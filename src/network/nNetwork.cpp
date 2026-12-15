@@ -5571,3 +5571,19 @@ nMachineDecorator::nMachineDecorator( nMachine & machine )
     Insert( machine.decorators_ );
 }
 
+#if defined( __EMSCRIPTEN__ ) && defined( DEDICATED )
+// WEB_DROP <address>: the page saw this player's connection close, so there
+// is no point in waiting for the timeout
+static void sn_WebDrop( std::istream & s )
+{
+    tString address;
+    s >> address;
+    for ( int i = MAXCLIENTS; i > 0; --i )
+    {
+        if ( sn_Connections[i].socket && peers[i].ToString() == address )
+            sn_DisconnectUser( i, "$network_kill_logout" );
+    }
+}
+static tConfItemFunc sn_webDrop( "WEB_DROP", &sn_WebDrop );
+static tAccessLevelSetter sn_webDropLevel( sn_webDrop, tAccessLevel_Owner );
+#endif

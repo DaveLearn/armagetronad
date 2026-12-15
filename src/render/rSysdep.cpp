@@ -564,7 +564,28 @@ void sr_LimitFPS()
     }
 }
 
+#ifdef __EMSCRIPTEN__
+#include "browser.h"
+extern SDL_Surface * sr_screen;
+#endif
+
 void rSysDep::SwapGL(){
+#ifdef __EMSCRIPTEN__
+    // callers loop until something happens, so always let the page run
+    if ( !sr_glOut )
+        web_Sleep( 10 );
+    else
+    {
+        // follow the size of the page
+        int w, h;
+        if ( sr_screen && web_CanvasSize( w, h ) )
+        {
+            sr_screenWidth = w;
+            sr_screenHeight = h;
+        }
+    }
+#endif
+
     if ( s_benchmark )
     {
         static PerformanceCounter counter;

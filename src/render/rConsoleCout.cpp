@@ -260,7 +260,23 @@ void sr_InputForScripts( char const * input )
     }
 }
 
+#ifdef __EMSCRIPTEN__
+#include "browser.h"
+#endif
+
 void sr_Read_stdin(){
+#ifdef __EMSCRIPTEN__
+    // commands come from the page ( the host's server console )
+    char line[1000];
+    while ( web_NextCommand( line, sizeof line ) )
+    {
+        tCurrentAccessLevel level( tAccessLevel_Owner, true );
+        std::istringstream s( std::string( line ) + "\n" );
+        tConfItemBase::LoadAll( s, true );
+    }
+    return;
+#endif
+
     static bool inited = false;
     if( !inited )
     {

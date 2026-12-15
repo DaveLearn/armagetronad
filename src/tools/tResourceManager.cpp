@@ -119,6 +119,11 @@ tResourceManager::Result tResourceManager::FetchURI(const char* URI, std::ostrea
         // Clean up
         curl_easy_cleanup(handle);
     }
+#elif defined( __EMSCRIPTEN__ )
+    // Web pages can't fetch from the resource repositories. Only the maps
+    // that come with the game are available.
+    con << tOutput("$resource_fetcherror_noconnect", URI);
+    return Result::ERROR_Uri;
 #else
 #ifdef LIBXML_HTTP_ENABLED
     {

@@ -265,6 +265,33 @@ void sg_StartupPlayerMenu()
     }
 }
 
+#ifdef __EMSCRIPTEN__
+#include "browser.h"
+#include "nServerInfo.h"
+
+// the server the page wants us to join right away ( invite links, hosting )
+static tString sg_WebServer()
+{
+    char address[100];
+    web_JoinAddress( address, sizeof address );
+    return tString( address );
+}
+
+static void sg_WebJoin()
+{
+    std::string address( static_cast< char const * >( sg_WebServer() ) );
+    size_t colon = address.find( ':' );
+    if ( colon == std::string::npos )
+        return;
+    nServerInfoRedirect server( tString( address.substr( 0, colon ).c_str() ), atoi( address.c_str() + colon + 1 ) );
+    gLogo::SetDisplayed( false );
+    ConnectToServer( &server );
+}
+
+// closing the tab gives no chance to save, so save after every menu
+static uCallbackMenuLeave sg_webSave( &st_SaveConfig );
+#endif
+
 #ifndef DEDICATED
 static void welcome(){
     bool textOutBack = sr_textOut;
@@ -319,6 +346,11 @@ static void welcome(){
         }
         tRecorder::Record( splashSection, showSplash );
 
+#ifdef __EMSCRIPTEN__
+        // the page's menu already played that part
+        showSplash = false;
+#endif
+
         if ( showSplash )
         {
             timeout = tSysTimeFloat() + 6;
@@ -364,12 +396,26 @@ static void welcome(){
     rSysDep::SwapGL();
 
     sr_textOut = textOutBack;
+#ifdef __EMSCRIPTEN__
+    // someone is waiting: only ask for name, colour and keys
+    bool const joining = sg_WebServer().Len() > 1;
+    if ( !joining )
+#endif
     sg_StartupLanguageMenu();
 
     sr_textOut = textOutBack;
     sg_StartupPlayerMenu();
 
     st_FirstUse=false;
+
+#ifdef __EMSCRIPTEN__
+    st_SaveConfig();
+    if ( joining )
+    {
+        sr_textOut = textOutBack;
+        return;
+    }
+#endif
 
     sr_textOut = textOutBack;
     uMenu::Message( tOutput("$welcome_message_heading"), tOutput("$welcome_message"), 300 );
@@ -857,6 +903,9 @@ int main(int argc,char **argv){
 
                     sn_bigBrotherString = renderer_identification + "VER=" + sn_programVersion + "\n\n";
 
+#ifdef __EMSCRIPTEN__
+                    sg_WebJoin();
+#endif
                     MainMenu();
 
                     // remove all players
@@ -888,6 +937,11 @@ int main(int argc,char **argv){
 
                 //    cleanup(grid);
                 SDL_QuitSubSystem(SDL_INIT_VIDEO);
+
+#ifdef __EMSCRIPTEN__
+                // back to the page's menu
+                web_Quit();
+#endif
             }
 #else
             sr_glOut=0;

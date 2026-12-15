@@ -198,8 +198,23 @@ void usleep(int x)
 
 #include <sys/time.h>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include "browser.h"
+// usleep would block the page
+#define usleep( us ) web_Sleep( ( us ) / 1000.0 )
+#endif
+
 void GetTime( tTime & time )
 {
+#ifdef __EMSCRIPTEN__
+    // gettimeofday is only good to a millisecond in browsers
+    double const now = emscripten_get_now();
+    time.seconds = int( now / 1000 );
+    time.microseconds = int( ( now - time.seconds * 1000.0 ) * 1000 );
+    time.Normalize();
+    return;
+#endif
     struct timeval tp;
     struct timezone tzp;
 

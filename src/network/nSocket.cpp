@@ -117,6 +117,44 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #endif
 #endif
 
+#ifdef __EMSCRIPTEN__
+// Browsers have no UDP. Packets go over the page's bridge ( see browser.h );
+// these stand in for the system calls used below. There is one packet queue
+// per engine instance: on the server it belongs to the listening socket, on
+// the client to the control socket.
+#include "browser.h"
+static int sn_webNextSocket = 1, sn_webListening = -1;
+static int sn_WebBind( int sock, sockaddr const * addr )
+{
+    if ( reinterpret_cast< sockaddr_in const * >( addr )->sin_port != 0 )
+        sn_webListening = sock;
+    return 0;
+}
+static int sn_WebReceive( int sock, void * buf, int len, sockaddr * addr )
+{
+    if ( sn_webListening >= 0 && sock != sn_webListening )
+    {
+        errno = EWOULDBLOCK;
+        return -1;
+    }
+    return web_RecvFrom( buf, len, addr );
+}
+static int sn_WebClose( int sock )
+{
+    if ( sock == sn_webListening )
+        sn_webListening = -1;
+    return 0;
+}
+#define socket( family, type, protocol ) ( sn_webNextSocket++ )
+#define setsockopt( sock, level, name, value, len ) ( 0 )
+#define ioctl( sock, request, value ) ( 0 )
+#define bind( sock, addr, len ) sn_WebBind( sock, addr )
+#define getsockname( sock, addr, len ) web_LocalAddress( addr )
+#define recvfrom( sock, buf, len, flags, addr, addrlen ) sn_WebReceive( sock, buf, len, addr )
+#define sendto( sock, buf, len, flags, addr, addrlen ) web_SendTo( buf, len, addr )
+#define close( sock ) sn_WebClose( sock )
+#endif
+
 //! Exception to throw when a single socket was opened by request
 class OneSocketOpened{};
 
@@ -2681,7 +2719,11 @@ bool nBasicNetworkSystem::Select( REAL dt )
             tv.tv_usec = static_cast< long int >( (dt-tv.tv_sec)*1000000 );
 
             // delegate to system select
+#ifdef __EMSCRIPTEN__
+            retval = web_WaitForPacket( dt * 1000 );
+#else
             retval = select(max+1, &rfds, NULL, NULL, &tv);
+#endif
         }
     }
     tRecorder::Record( section, retval );
