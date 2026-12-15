@@ -288,6 +288,13 @@ static void sg_WebJoin()
     ConnectToServer( &server );
 }
 
+// the page asks, to decide what Esc does: it backs out of menus and chat, but
+// lets go of the game otherwise
+extern "C" __attribute__(( used, export_name( "aa_in_menu" ) )) int aa_in_menu()
+{
+    return uMenu::MenuActive();
+}
+
 // closing the tab gives no chance to save, so save after every menu
 static uCallbackMenuLeave sg_webSave( &st_SaveConfig );
 #endif

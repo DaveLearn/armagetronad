@@ -4682,14 +4682,18 @@ void Activate(bool act){
 // by ignoring deactivation events in fullscreen mode completely.
 #ifndef WIN32
 #ifndef MACOSX
+#ifndef __EMSCRIPTEN__ // there, the page keeps showing the game; only pause it
     if ( currentScreensetting.fullscreen && !act )
     {
         return;
     }
 #endif
 #endif
+#endif
 
+#ifndef __EMSCRIPTEN__
     sr_Activate( act );
+#endif
 
     if (!sr_keepWindowActive || act)
     {
